@@ -108,7 +108,7 @@ export default function AdminConfigEditor() {
             deploys. <strong>Download JSON</strong> any time for a backup or to seed{' '}
             <code className="rounded bg-muted px-1">src/config/markets.ts</code> defaults. Requires{' '}
             <code className="rounded bg-muted px-1">DATABASE_URL</code> set and the schema pushed
-            (<code className="rounded bg-muted px-1">npx prisma db push</code>).
+            (<code className="rounded bg-muted px-1">npm run db:push</code>).
           </p>
         </div>
       </div>

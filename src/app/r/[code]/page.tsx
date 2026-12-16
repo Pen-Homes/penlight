@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
-import { prisma } from '@/lib/prisma';
+import { eq } from 'drizzle-orm';
+import { db } from '@/db';
+import { sharedProject } from '@/db/schema';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getMarket, formatMoney, CurrencyCode } from '@/config/markets';
 
@@ -32,7 +34,7 @@ export default async function SharedReportPage({ params }: { params: Promise<{ c
 
   let project: { name: string; client: string | null; updatedAt: Date; data: SharedData } | null = null;
   try {
-    const row = await prisma.sharedProject.findUnique({ where: { code } });
+    const [row] = await db.select().from(sharedProject).where(eq(sharedProject.code, code)).limit(1);
     if (row) project = { name: row.name, client: row.client, updatedAt: row.updatedAt, data: row.data as SharedData };
   } catch {
     /* DB unreachable, handled below */

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { eq } from 'drizzle-orm';
+import { db } from '@/db';
+import { sharedProject } from '@/db/schema';
 import { rateLimit, clientIp } from '@/lib/rateLimit';
 import crypto from 'crypto';
 
@@ -36,24 +38,23 @@ export async function POST(req: Request) {
 
   try {
     if (code && editKey) {
-      const existing = await prisma.sharedProject.findUnique({ where: { code } });
+      const [existing] = await db
+        .select({ editKey: sharedProject.editKey })
+        .from(sharedProject)
+        .where(eq(sharedProject.code, code))
+        .limit(1);
       if (existing) {
         if (existing.editKey !== editKey) {
           return NextResponse.json({ ok: false, error: 'Not authorized to update this link.' }, { status: 403 });
         }
-        await prisma.sharedProject.update({
-          where: { code },
-          data: { name, client, data: data as object },
-        });
+        await db.update(sharedProject).set({ name, client, data }).where(eq(sharedProject.code, code));
         return NextResponse.json({ ok: true, code, editKey });
       }
     }
 
     const newCode = crypto.randomBytes(6).toString('base64url'); // ~8 chars
     const newEditKey = crypto.randomBytes(24).toString('base64url');
-    await prisma.sharedProject.create({
-      data: { code: newCode, editKey: newEditKey, name, client, data: data as object },
-    });
+    await db.insert(sharedProject).values({ code: newCode, editKey: newEditKey, name, client, data });
     return NextResponse.json({ ok: true, code: newCode, editKey: newEditKey });
   } catch {
     return NextResponse.json(

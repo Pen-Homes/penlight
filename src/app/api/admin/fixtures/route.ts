@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { eq } from 'drizzle-orm';
+import { db } from '@/db';
+import { setting } from '@/db/schema';
 import { verifyAdminToken, bearerFromRequest } from '@/lib/adminAuth';
 import { validateFixtures } from '@/lib/fixtureCatalog';
 
@@ -12,7 +14,7 @@ const KEY = 'fixtures';
 // Degrades to empty (= built-in defaults) if the DB is unreachable.
 export async function GET() {
   try {
-    const row = await prisma.setting.findUnique({ where: { key: KEY } });
+    const [row] = await db.select().from(setting).where(eq(setting.key, KEY)).limit(1);
     return NextResponse.json({ fixtures: row?.value ?? { items: [] } });
   } catch {
     return NextResponse.json({ fixtures: { items: [] }, unavailable: true });
@@ -38,15 +40,14 @@ export async function POST(req: Request) {
   if (err) return NextResponse.json({ ok: false, error: err }, { status: 400 });
 
   try {
-    await prisma.setting.upsert({
-      where: { key: KEY },
-      update: { value: fixtures as object },
-      create: { key: KEY, value: fixtures as object },
-    });
+    await db
+      .insert(setting)
+      .values({ key: KEY, value: fixtures })
+      .onConflictDoUpdate({ target: setting.key, set: { value: fixtures, updatedAt: new Date() } });
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json(
-      { ok: false, error: 'Database unavailable, is DATABASE_URL set and the schema pushed?' },
+      { ok: false, error: 'Database unavailable, is DATABASE_URL set and the schema in place?' },
       { status: 503 }
     );
   }

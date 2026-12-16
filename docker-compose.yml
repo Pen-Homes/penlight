@@ -1,12 +1,10 @@
 # Pen Homes — Penlabs Lighting Calculator
 #
-# For self-hosting (production runs on Vercel + Prisma Postgres). The calculators
-# and designer work fully client-side; only the saved pricing/market config needs
-# the database. The client connects to Prisma Postgres via Accelerate, so set
-# DATABASE_URL to your prisma+postgres:// URL.
+# Local self-hosting. Production runs the same Dockerfile on the Pen VPS (Coolify). The calculators
+# and designer work fully client-side; the database holds saved config, leads and shared reports.
 #
 # Provide secrets via your shell or a root `.env` file (compose substitutes them):
-#   DATABASE_URL=...   AUTH_SECRET=...   ADMIN_PASSCODE=...
+#   DATABASE_URL=postgres://...   AUTH_SECRET=...   ADMIN_PASSCODE=...
 # Omit DATABASE_URL to run on the markets.ts defaults (admin saves disabled).
 
 services:
@@ -25,7 +23,3 @@ services:
       - DATABASE_URL=${DATABASE_URL:-}
       - AUTH_SECRET=${AUTH_SECRET:-}
       - ADMIN_PASSCODE=${ADMIN_PASSCODE:-}
-
-# To run a self-managed Postgres here instead of Prisma Postgres, you must also
-# switch src/lib/prisma.ts to a driver adapter (@prisma/adapter-pg) with a direct
-# postgres:// URL — Accelerate's prisma+postgres:// URL can't target this service.
