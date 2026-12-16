@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { desc } from 'drizzle-orm';
+import { db } from '@/db';
+import { lead as leads } from '@/db/schema';
 import { verifyAdminToken, bearerFromRequest } from '@/lib/adminAuth';
 import { rateLimit, clientIp } from '@/lib/rateLimit';
 import { sendLeadEmails } from '@/lib/email';
@@ -37,17 +39,18 @@ export async function POST(req: Request) {
   const spec = (body.data as Record<string, unknown>) ?? null;
 
   try {
-    const lead = await prisma.lead.create({
-      data: {
+    const [lead] = await db
+      .insert(leads)
+      .values({
         name: name.slice(0, 200),
         email: email.slice(0, 200),
         phone: body.phone ? String(body.phone).slice(0, 60) : null,
         message: body.message ? String(body.message).slice(0, 2000) : null,
         roomName: body.roomName ? String(body.roomName).slice(0, 200) : null,
         source: body.source ? String(body.source).slice(0, 40) : null,
-        data: spec ? (spec as object) : undefined,
-      },
-    });
+        data: spec ?? null,
+      })
+      .returning({ id: leads.id });
 
     // Fire off emails (no-op if RESEND_API_KEY unset; never fails the request).
     const pdfBase64 =
@@ -93,8 +96,8 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
   try {
-    const leads = await prisma.lead.findMany({ orderBy: { createdAt: 'desc' }, take: 200 });
-    return NextResponse.json({ leads });
+    const rows = await db.select().from(leads).orderBy(desc(leads.createdAt)).limit(200);
+    return NextResponse.json({ leads: rows });
   } catch {
     return NextResponse.json({ leads: [], unavailable: true });
   }

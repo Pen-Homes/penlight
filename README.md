@@ -27,7 +27,7 @@ Pen Homes standard.
 USD / GHS). At runtime those defaults are **overridden by values saved in the database**, edited at
 **`/admin`** (passcode-gated). Saved edits are live for everyone and survive deploys.
 
-- **`/admin`** → enter passcode → edit JSON → **Validate & Save** (writes to Postgres via Prisma).
+- **`/admin`** → enter passcode → edit JSON → **Validate & Save** (writes to Postgres via Drizzle).
 - **Download JSON** for a backup / to update the `markets.ts` defaults.
 - `markets.ts` defaults still apply wherever the DB has no override (and as a fallback if the DB is
   unreachable).
@@ -36,7 +36,7 @@ USD / GHS). At runtime those defaults are **overridden by values saved in the da
 
 | Var | Purpose |
 |-----|---------|
-| `DATABASE_URL` | Prisma Postgres (Accelerate) connection string |
+| `DATABASE_URL` | Postgres connection string (`postgres://…`) |
 | `AUTH_SECRET` | Signs the short-lived admin session token |
 | `ADMIN_PASSCODE` | Passcode for `/admin` (defaults to `penlabs` if unset) |
 | `NEXT_PUBLIC_SITE_URL` | Canonical site URL for metadata/OG/sitemap (defaults to `https://lighting.pen.homes`) |
@@ -64,20 +64,21 @@ full event cheat-sheet and recommended conversion goals.
 
 #### Database setup (one-time)
 
-`prisma.config.ts` loads `.env.local`, so the CLI picks up `DATABASE_URL` automatically:
+`drizzle.config.ts` loads `.env.local`, so the CLI picks up `DATABASE_URL` automatically:
 
 ```bash
 npm run db:push   # create / update tables: Setting, Lead, SharedProject
 npm run db:seed   # seed market config from src/config/markets.ts (optional)
+npm run db:studio # browse the data
 ```
 
-Re-run `npm run db:push` whenever the Prisma schema changes. Tables: **Setting** (pricing
-config), **Lead** (quote requests), **SharedProject** (published project reports).
+Re-run `npm run db:push` whenever `src/db/schema.ts` changes (read its diff before accepting).
+Tables: **Setting** (pricing config, fixture catalogues), **Lead** (quote requests),
+**SharedProject** (published project reports).
 
-Stack: **Prisma 7** with the `prisma-client` generator (output `src/generated/prisma`, git-ignored,
-regenerated on each build) and Prisma Postgres via **Accelerate** — the connection is passed to the
-client as `accelerateUrl` (see `src/lib/prisma.ts`). On Vercel, `prisma generate` runs automatically
-during the build; set the env vars in Project → Settings → Environment Variables.
+Stack: **Drizzle ORM** with **postgres-js** (`src/db/index.ts`, one pool per server process). The
+tables keep the names Prisma gave them (`"Setting"`, `"createdAt"`, …), so data moved from the old
+Prisma Postgres database needs no renames. No code generation step.
 
 ## Features
 
@@ -108,7 +109,7 @@ during the build; set the env vars in Project → Settings → Environment Varia
 - **Tailwind CSS** with the Pen Homes design system (Deep Basalt, Warm Bone/Linen, Bronze, Sage)
 - **Radix UI** primitives · **Lucide** icons · **Inter** + **Playfair Display** typography
 - HTML Canvas for the room designer (no heavy 3D dependency)
-- **Prisma 7** + **Prisma Postgres** (Accelerate) — persists the saved pricing/market config
+- **Drizzle ORM** + **Postgres** — persists the saved config, leads and shared project reports
 
 ## Getting started
 
@@ -126,9 +127,9 @@ npm start
 
 ## Self-hosting with Docker (Colima / Docker Desktop)
 
-Production runs on **Vercel** with **Prisma Postgres**. The Docker setup is for self-hosting (e.g. on
-a VPS); the calculators and designer work fully client-side, and only the saved pricing config needs
-the database.
+Production is moving from Vercel + Prisma Postgres to the Pen VPS (Coolify, behind the Cloudflare
+tunnel) with Postgres on the same box. The calculators and designer work fully client-side; the
+database holds the saved config, leads and shared project reports.
 
 ```bash
 docker compose up --build      # builds the standalone image, serves on :3000
@@ -138,7 +139,7 @@ Provide the runtime environment variables (compose reads them from your shell or
 
 | Var | Notes |
 |-----|-------|
-| `DATABASE_URL` | Prisma Postgres (Accelerate) URL. Omit it to run on the `markets.ts` defaults (admin saves are then disabled). |
+| `DATABASE_URL` | `postgres://` URL. Omit it to run on the `markets.ts` defaults (admin saves are then disabled). |
 | `AUTH_SECRET` | Signs the admin session token. |
 | `ADMIN_PASSCODE` | `/admin` passcode (defaults to `penlabs`). |
 
@@ -146,9 +147,6 @@ The `Dockerfile` uses Next.js standalone output for a small image and runs as a 
 **degrades gracefully** if the database is unreachable — everything except saving/loading the pricing
 config keeps working, with prices falling back to the `markets.ts` defaults.
 
-> The client connects through Accelerate (`accelerateUrl`). To point at a **self-managed** Postgres
-> instead of Prisma Postgres, switch `src/lib/prisma.ts` to a driver adapter (`@prisma/adapter-pg`)
-> with a direct `postgres://` URL.
 
 ## Project structure
 

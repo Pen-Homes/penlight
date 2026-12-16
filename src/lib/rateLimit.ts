@@ -16,7 +16,11 @@ export function rateLimit(key: string, limit = 8, windowMs = 60_000): boolean {
   return true;
 }
 
+// Behind Cloudflare (the VPS tunnel), cf-connecting-ip is the visitor's address and can't be set
+// by the client; the first x-forwarded-for entry can. The others are fallbacks for local runs.
 export function clientIp(req: Request): string {
+  const cf = req.headers.get('cf-connecting-ip');
+  if (cf) return cf.trim();
   const xff = req.headers.get('x-forwarded-for');
   if (xff) return xff.split(',')[0].trim();
   return req.headers.get('x-real-ip') || 'unknown';
